@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Markdown Preview — SensiCode99 Tools</title>
+<style>
+:root{--bg:#0b0f17;--panel:#121828;--panel2:#0f1422;--border:#232b42;--text:#e7eaf3;--muted:#8b93a7;--accent:#7c5cff;--accent2:#9d86ff;--mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;line-height:1.5}
+.wrap{max-width:1060px;margin:0 auto;padding:32px 20px 64px}
+a.back{color:var(--muted);text-decoration:none;font-size:14px}
+a.back:hover{color:var(--accent2)}
+h1{font-size:28px;margin:10px 0 4px}
+.sub{color:var(--muted);margin:0 0 24px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:18px}
+label{display:block;font-size:13px;color:var(--muted);margin:0 0 8px}
+textarea{width:100%;min-height:420px;background:var(--panel2);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:12px;font-family:var(--mono);font-size:13.5px;resize:vertical}
+textarea:focus{outline:none;border-color:var(--accent)}
+.preview{min-height:420px;background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:6px 16px;overflow-wrap:break-word}
+.preview h1,.preview h2,.preview h3,.preview h4,.preview h5,.preview h6{line-height:1.25;margin:.8em 0 .4em}
+.preview h1{font-size:26px}.preview h2{font-size:22px}.preview h3{font-size:18px}
+.preview p{margin:.6em 0}
+.preview a{color:var(--accent2)}
+.preview code{font-family:var(--mono);background:#1a2138;border:1px solid var(--border);border-radius:5px;padding:1px 5px;font-size:.92em}
+.preview pre{background:#0a0e18;border:1px solid var(--border);border-radius:8px;padding:12px;overflow-x:auto}
+.preview pre code{background:none;border:0;padding:0}
+.preview blockquote{border-left:3px solid var(--accent);margin:.8em 0;padding:2px 0 2px 14px;color:var(--muted)}
+.preview hr{border:0;border-top:1px solid var(--border);margin:1.2em 0}
+.preview ul,.preview ol{margin:.5em 0;padding-left:24px}
+.row{display:flex;gap:10px;margin-top:14px}
+button{background:transparent;border:1px solid var(--border);color:var(--text);border-radius:8px;padding:9px 16px;font-size:14px;font-weight:600;cursor:pointer}
+button:hover{border-color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="../">← All tools</a>
+  <h1>📝 Markdown Preview</h1>
+  <p class="sub">Live preview for a safe Markdown subset — headings, bold, italic, code, links, lists, quotes, rules. Raw HTML is always escaped, never executed.</p>
+
+  <div class="grid">
+    <div class="panel">
+      <label for="input">Markdown</label>
+      <textarea id="input" spellcheck="false"># Hello from SensiCode99 Tools
+
+Type **Markdown** on the left and watch it *render* live.
+
+## Supported
+
+- Headings, **bold**, *italic*
+- `inline code` and code blocks
+- [Links](https://github.com/SensiCode99)
+- Lists, blockquotes, horizontal rules
+
+> Raw HTML like &lt;script&gt; is escaped — try it, it just shows as text.
+
+```
+local x = vector3(1.0, 2.0, 3.0)
+```</textarea>
+      <div class="row">
+        <button id="btnClear">Clear</button>
+      </div>
+    </div>
+    <div class="panel">
+      <label>Preview</label>
+      <div class="preview" id="preview"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+function escapeHtml(s) {
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+function mdInline(text) {
+  var codes = [];
+  text = text.replace(/`([^`\n]+)`/g, function (m, c) {
+    codes.push('<code>' + escapeHtml(c) + '</code>');
+    return '\u0001' + (codes.length - 1) + '\u0001';
+  });
+  text = escapeHtml(text);
+  text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  text = text.replace(/__([^_]+)__/g, '<strong>$1</strong>');
+  text = text.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+  text = text.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (m, t, u) {
+    var safe = /^(https?:\/\/|mailto:|#|\/)/i.test(u) ? u : '#';
+    return '<a href="' + safe + '" target="_blank" rel="noopener noreferrer">' + t + '</a>';
+  });
+  text = text.replace(/\u0001(\d+)\u0001/g, function (m, i) { return codes[+i]; });
+  return text;
+}
+function renderMarkdown(src) {
+  var blocks = [];
+  // Pull fenced code blocks out first so their contents are never parsed as Markdown.
+  var work = String(src).replace(/```[^\n]*\n([\s\S]*?)(?:```|$)/g, function (m, code) {
+    blocks.push('<pre><code>' + escapeHtml(code.replace(/\n$/, '')) + '</code></pre>');
+    return '\n\u0000' + (blocks.length - 1) + '\u0000\n';
+  });
+  var lines = work.split('\n');
+  var html = [];
+  var i = 0;
+  function isBlockStart(line) {
+    return /^\u0000\d+\u0000$/.test(line.trim()) ||
+      /^#{1,6}\s+/.test(line) ||
+      /^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line) ||
+      /^>\s?/.test(line) ||
+      /^\s*[-*+]\s+/.test(line) ||
+      /^\s*\d+[.)]\s+/.test(line);
+  }
+  while (i < lines.length) {
+    var line = lines[i];
+    var trimmed = line.trim();
+    if (trimmed === '') { i++; continue; }
+    var bm = trimmed.match(/^\u0000(\d+)\u0000$/);
+    if (bm) { html.push(blocks[+bm[1]]); i++; continue; }
+    var hm = line.match(/^(#{1,6})\s+(.*)$/);
+    if (hm) { html.push('<h' + hm[1].length + '>' + mdInline(hm[2].trim()) + '</h' + hm[1].length + '>'); i++; continue; }
+    if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) { html.push('<hr>'); i++; continue; }
+    if (/^>\s?/.test(line)) {
+      var quote = [];
+      while (i < lines.length && /^>\s?/.test(lines[i])) { quote.push(lines[i].replace(/^>\s?/, '')); i++; }
+      html.push('<blockquote>' + mdInline(quote.join(' ')) + '</blockquote>');
+      continue;
+    }
+    if (/^\s*[-*+]\s+/.test(line)) {
+      var ul = [];
+      while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) { ul.push('<li>' + mdInline(lines[i].replace(/^\s*[-*+]\s+/, '')) + '</li>'); i++; }
+      html.push('<ul>' + ul.join('') + '</ul>');
+      continue;
+    }
+    if (/^\s*\d+[.)]\s+/.test(line)) {
+      var ol = [];
+      while (i < lines.length && /^\s*\d+[.)]\s+/.test(lines[i])) { ol.push('<li>' + mdInline(lines[i].replace(/^\s*\d+[.)]\s+/, '')) + '</li>'); i++; }
+      html.push('<ol>' + ol.join('') + '</ol>');
+      continue;
+    }
+    var para = [line.trim()];
+    i++;
+    while (i < lines.length && lines[i].trim() !== '' && !isBlockStart(lines[i])) { para.push(lines[i].trim()); i++; }
+    html.push('<p>' + mdInline(para.join(' ')) + '</p>');
+  }
+  return html.join('\n');
+}
+
+if (typeof document !== 'undefined') {
+  var $ = function (id) { return document.getElementById(id); };
+  function render() { $('preview').innerHTML = renderMarkdown($('input').value); }
+  $('input').addEventListener('input', render);
+  $('btnClear').addEventListener('click', function () { $('input').value = ''; render(); });
+  render();
+}
+</script>
+</body>
+</html>
